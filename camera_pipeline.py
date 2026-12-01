@@ -60,6 +60,14 @@ def draw_skeleton(frame, points, valid):
             cv2.circle(frame, tuple((np.clip(p[:2], 0, 1) * [w - 1, h - 1]).astype(int)), 4, color, -1)
 
 
+def _set_single_thread(pipeline):
+    """Avoid joblib thread-pool overhead during single-frame live inference."""
+    steps = getattr(pipeline, "named_steps", {"model": pipeline})
+    for step in steps.values():
+        if hasattr(step, "n_jobs"):
+            step.n_jobs = 1
+
+
 def load_model(path):
     """Load a per-exercise or legacy unified model pkl.
 
@@ -74,6 +82,7 @@ def load_model(path):
     pipeline = artifact.get("pipeline")
     if not hasattr(pipeline, "predict_proba") or not set(pipeline.classes_) <= set(CLASSES):
         raise ValueError("Invalid classifier or unknown classes")
+    _set_single_thread(pipeline)
     return artifact
 
 
@@ -83,6 +92,8 @@ class FitnessEngine:
         self.tracker = ExerciseTracker(exercise)
         self.smoother = LandmarkEMA()
         self.model = artifact["pipeline"] if artifact else None
+        if self.model is not None:
+            _set_single_thread(self.model)
         self.confidence = confidence
         self.pose = None
         self.closed = False
@@ -100,9 +111,9 @@ class FitnessEngine:
             try:
                 if self.pose is None:
                     self.pose = create_pose()
-                # Same maximum processing resolution in collection and live app.
-                if frame.shape[1] > 960:
-                    frame = cv2.resize(frame, (960, round(frame.shape[0] * 960 / frame.shape[1])))
+                # Cap live processing width at 640px so MediaPipe keeps up with camera FPS.
+                if frame.shape[1] > 640:
+                    frame = cv2.resize(frame, (640, round(frame.shape[0] * 640 / frame.shape[1])))
                 result = self.pose.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 if result.pose_landmarks is None:
                     self.smoother.reset()
@@ -155,34 +166,62 @@ class FitnessEngine:
 
 
 class CaptureWorker:
-    """Capture never blocks Streamlit. Stops after browser heartbeat disappears."""
+    """Capture never blocks Streamlit. Drops stale frames and stops when heartbeat disappears."""
     def __init__(self, source, engine):
         self.source, self.engine = source, engine
         self.stop_event = threading.Event()
         self.lock = threading.Lock()
+        self._raw_lock = threading.Lock()
+        self._raw_frame = None
+        self._new_frame = threading.Event()
         self.frame = None
         self.error = None
         self.heartbeat = time.monotonic()
-        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.reader_thread = threading.Thread(target=self._read_loop, daemon=True)
+        self.thread = threading.Thread(target=self._process_loop, daemon=True)
+        self.reader_thread.start()
         self.thread.start()
 
-    def _run(self):
+    def _active(self):
+        return not self.stop_event.is_set() and time.monotonic() - self.heartbeat < 15
+
+    def _read_loop(self):
         cap = None
         try:
             cap = open_capture(self.source)
-            while not self.stop_event.is_set() and time.monotonic() - self.heartbeat < 15:
+            while self._active():
                 ok, frame = cap.read()
                 if not ok:
                     raise RuntimeError("กล้องหยุดส่งภาพ กรุณาจบเซสชันแล้วเชื่อมต่อใหม่")
+                with self._raw_lock:
+                    self._raw_frame = frame
+                self._new_frame.set()
+        except Exception as exc:
+            self.error = str(exc)
+            self.stop_event.set()
+        finally:
+            self._new_frame.set()
+            if cap is not None:
+                cap.release()
+
+    def _process_loop(self):
+        try:
+            while self._active():
+                if not self._new_frame.wait(timeout=0.1):
+                    continue
+                self._new_frame.clear()
+                with self._raw_lock:
+                    frame = self._raw_frame
+                    self._raw_frame = None
+                if frame is None:
+                    continue
                 processed = self.engine.process(frame)
                 with self.lock:
                     self.frame = processed
-                self.stop_event.wait(0.01)
         except Exception as exc:
             self.error = str(exc)
         finally:
-            if cap is not None:
-                cap.release()
+            self.stop_event.set()
             self.engine.close()
 
     def latest(self):
@@ -192,5 +231,7 @@ class CaptureWorker:
 
     def stop(self):
         self.stop_event.set()
+        self._new_frame.set()
+        self.reader_thread.join(timeout=6)
         self.thread.join(timeout=6)
         self.engine.close()

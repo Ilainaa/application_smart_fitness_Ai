@@ -391,7 +391,7 @@ def train_screen():
             camera, hud = st.columns([1.6, 1], gap="large")
             with camera, st.container(key="camera_view"):
                 webrtc_streamer(key=st.session_state.session_id, mode=WebRtcMode.SENDRECV,
-                                video_processor_factory=PoseProcessor, async_processing=False,
+                                video_processor_factory=PoseProcessor, async_processing=True, video_receiver_size=1,
                                 video_html_attrs={"autoPlay": True, "controls": False, "muted": True, "playsInline": True,
                                                   "style": {"width": "100%", "maxHeight": "640px", "aspectRatio": "4 / 3",
                                                             "objectFit": "contain", "borderRadius": "16px"}},

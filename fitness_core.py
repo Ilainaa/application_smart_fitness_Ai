@@ -120,6 +120,7 @@ class ExerciseTracker:
         self.state = "ready"
         self.candidate = None
         self.candidate_since = 0.0
+        self.ai_mismatch_since = None
         self.last_time = None
         self.previous_valid = False
         self.cycle_min = 180.0
@@ -133,6 +134,7 @@ class ExerciseTracker:
 
     def invalidate(self, now, message="ไม่เห็นข้อต่อครบ กรุณาจัดตำแหน่งกล้องใหม่"):
         self.state, self.candidate = "ready", None
+        self.ai_mismatch_since = None
         self.previous_valid = False
         self.last_time = now
         self.latest = {"feedback": message, "valid": False, "score": 0,
@@ -142,7 +144,8 @@ class ExerciseTracker:
     def _stable(self, endpoint, now):
         if endpoint != self.candidate:
             self.candidate, self.candidate_since = endpoint, now
-        return endpoint is not None and now - self.candidate_since >= 0.12
+        dwell = 0.05 if self.exercise == "jj" else 0.12
+        return endpoint is not None and now - self.candidate_since >= dwell
 
     def update(self, f, now, ai_label=None, confidence=1.0, threshold=0.6):
         if self.last_time is not None and now - self.last_time > 0.5:
@@ -172,7 +175,7 @@ class ExerciseTracker:
             tips = ["ยกหรือลดสะโพกให้ลำตัวตรง", "จัดลำตัวขนานพื้น"]
         else:
             shoulders_up = min(f["shoulder_left"], f["shoulder_right"]) > 140
-            closed = max(f["shoulder_left"], f["shoulder_right"]) < 35 and f["ankle_ratio"] < 1.15
+            closed = max(f["shoulder_left"], f["shoulder_right"]) < 50 and f["ankle_ratio"] < 1.3
             # A partial open can count as an incorrect attempt, but cannot be correct.
             opened = max(f["shoulder_left"], f["shoulder_right"]) > 65 or f["ankle_ratio"] > 1.4
             endpoint = "up" if closed else "down" if opened else None
@@ -190,8 +193,12 @@ class ExerciseTracker:
                 self.seconds += dt
             self.state = "holding" if valid else "paused"
         elif not ai_match:
-            self.state, self.candidate = "ready", None
+            if self.ai_mismatch_since is None:
+                self.ai_mismatch_since = now
+            elif now - self.ai_mismatch_since >= 0.4:
+                self.state, self.candidate = "ready", None
         else:
+            self.ai_mismatch_since = None
             # Track deepest point throughout descent/ascent, including brief overshoot.
             if self.state in ("up", "down"):
                 if ex != "jj":
