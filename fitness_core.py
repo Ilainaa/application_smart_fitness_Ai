@@ -120,6 +120,7 @@ class ExerciseTracker:
         self.state = "ready"
         self.candidate = None
         self.candidate_since = 0.0
+        self.last_jj_transition = -math.inf
         self.ai_mismatch_since = None
         self.last_time = None
         self.previous_valid = False
@@ -134,6 +135,7 @@ class ExerciseTracker:
 
     def invalidate(self, now, message="ไม่เห็นข้อต่อครบ กรุณาจัดตำแหน่งกล้องใหม่"):
         self.state, self.candidate = "ready", None
+        self.last_jj_transition = -math.inf
         self.ai_mismatch_since = None
         self.previous_valid = False
         self.last_time = now
@@ -192,7 +194,7 @@ class ExerciseTracker:
             if valid and self.previous_valid and dt <= 0.5:
                 self.seconds += dt
             self.state = "holding" if valid else "paused"
-        elif not ai_match:
+        elif not ai_match and not (ex == "jj" and ai_label.startswith("jj_")):
             if self.ai_mismatch_since is None:
                 self.ai_mismatch_since = now
             elif now - self.ai_mismatch_since >= 0.4:
@@ -207,7 +209,15 @@ class ExerciseTracker:
                     self.cycle_ok = self.cycle_ok and posture_ok and ai_ok
                 elif self.state == "down" and endpoint == "down":
                     self.cycle_ok = self.cycle_ok or valid
-            if self._stable(endpoint, now):
+            stable = self._stable(endpoint, now)
+            if ex == "jj":
+                # Fast jacks may show a clear extreme for only one sampled frame.
+                strong_closed = closed and max(f["shoulder_left"], f["shoulder_right"]) < 35 and f["ankle_ratio"] < 1.1
+                strong_open = shoulders_up and f["ankle_ratio"] > 1.4
+                stable = (stable or strong_closed or strong_open) and now - self.last_jj_transition >= 0.15
+                if stable and endpoint != self.state and (self.state != "ready" or endpoint == "up"):
+                    self.last_jj_transition = now
+            if stable:
                 if self.state == "ready" and endpoint == "up":
                     self.state, self.cycle_min, self.cycle_ok = "up", 180.0, True
                 elif self.state == "up" and endpoint == "down":
@@ -234,6 +244,12 @@ class ExerciseTracker:
                                  "reps": self.reps, "correct_reps": self.correct_reps, "plank_s": self.seconds,
                                  "knee": self.latest["metrics"].get("knee"), "elbow": self.latest["metrics"].get("elbow"),
                                  "body": self.latest["metrics"].get("body")})
+            if self.exercise == "jj":
+                row = self.history[-1]
+                row.update({key: self.latest["metrics"].get(key) for key in
+                            ("shoulder_left", "shoulder_right", "ankle_ratio", "wrists_above_head")})
+                row.update(state=self.state, ai_label=self.latest["ai_label"],
+                           confidence=self.latest["confidence"], feedback=self.latest["feedback"])
             self.last_record = now
 
     def snapshot(self):

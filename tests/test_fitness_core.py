@@ -77,6 +77,29 @@ class MotionTests(unittest.TestCase):
             self.hold(t, features(), .6)
             self.assertEqual((t.reps, t.correct_reps), (1, expected))
 
+    def test_sparse_jacks_count_clear_extremes_and_score_confident_form(self):
+        opened = features(shoulder_left=155, shoulder_right=155, ankle_ratio=1.8, wrists_above_head=1)
+        for label, confidence, correct in [(None, 1., 1), ("jj_open_correct", .9, 1),
+                                           ("jj_open_correct", .4, 0), ("jj_open_wrong", .9, 0)]:
+            t = ExerciseTracker("jj")
+            closed_label = "jj_closed" if label else None
+            t.update(features(), 0, closed_label)
+            t.update(opened, .21, label, confidence)
+            t.update(features(), .42, closed_label)
+            self.assertEqual((t.reps, t.correct_reps), (1, correct))
+
+    def test_jacks_reject_rapid_jitter_and_interrupted_round(self):
+        opened = features(shoulder_left=155, shoulder_right=155, ankle_ratio=1.8, wrists_above_head=1)
+        t = ExerciseTracker("jj")
+        t.update(features(), 0)
+        t.update(opened, .04)
+        t.update(features(), .08)
+        self.assertEqual(t.reps, 0)
+        t.update(opened, .24)
+        t.invalidate(.38)
+        t.update(features(), .46)
+        self.assertEqual(t.reps, 0)
+
     def test_plank_never_counts_bad_pose_standing_or_missing_time(self):
         t = ExerciseTracker("plank")
         self.hold(t, features(), 0)
