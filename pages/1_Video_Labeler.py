@@ -32,7 +32,6 @@ st.caption("ตรวจภาพ ติดป้ายให้ถูกต้�
 with st.expander("ข้อมูลและป้ายกำกับบันทึกบนคอมเครื่องนี้ ปิดเว็บแล้วกลับมาทำต่อได้"):
     st.caption("ไฟล์งาน: dataset/video_project/annotations.json\n\nไฟล์ฝึก: dataset/video_pose_data.csv")
 
-# Stop a live session before switching to offline work; do not leave a camera running.
 if st.session_state.get("active"):
     st.warning("กรุณากลับหน้าฝึกซ้อมและจบเซสชันก่อนนำเข้าวิดีโอ")
     st.page_link("app.py", label="กลับหน้าฝึกซ้อม")

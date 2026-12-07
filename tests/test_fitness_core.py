@@ -133,7 +133,6 @@ class FeatureTests(unittest.TestCase):
         p = self.pose()
         f = extract_features(p, 640, 480)
         self.assertEqual(set(f), set(FEATURE_COLUMNS))
-        # Same pixels on a wider canvas must preserve every feature.
         q = p.copy()
         q[:, 0] /= 2
         q[:, 2] /= 2

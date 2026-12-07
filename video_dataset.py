@@ -112,7 +112,6 @@ def inspect_video(path):
         fps = float(stream.average_rate) if stream.average_rate else 30.0
         width, height = frame.width, frame.height
     if not math.isfinite(duration) or duration <= 0:
-        # Some containers omit duration; a sequential scan still uses actual timestamps.
         duration = 0.0
         for seconds, _ in video_frames(path):
             duration = seconds + 1 / max(1, fps)
@@ -326,7 +325,6 @@ def export_dataset(project=DEFAULT_PROJECT, output=DEFAULT_OUTPUT, sample_fps=5.
                         progress((clip_index + 1) / len(clips), clip["name"])
             if not report["rows"]:
                 raise ValueError("ไม่พบเฟรมที่เห็นข้อต่อครบในช่วงที่เลือก ไม่มีการเขียนทับ CSV เดิม")
-            # All decoding/inference succeeded before publishing a replacement.
             os.replace(temp, output)
             atomic_json(output.with_suffix(".report.json"), report)
             return report

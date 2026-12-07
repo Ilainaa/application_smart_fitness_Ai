@@ -48,10 +48,8 @@ class IntegrationTests(unittest.TestCase):
                 self.assertEqual(set(artifact["pipeline"].classes_), set(expected_classes))
                 self.assertTrue((root / "models" / f"{ex}_confusion_matrix.png").is_file())
                 self.assertTrue((root / "models" / f"{ex}_training_metrics.json").is_file())
-                # Verify predict_proba returns the right number of columns
                 probe = data[data.label.isin(expected_classes)][FEATURE_COLUMNS].iloc[:1]
                 self.assertEqual(artifact["pipeline"].predict_proba(probe).shape[1], len(expected_classes))
-            # Verify group isolation in results
             for ex, meta in results.items():
                 if not meta.get("fallback_split"):
                     self.assertTrue(set(meta["train_groups"]).isdisjoint(meta["test_groups"]))
@@ -94,8 +92,6 @@ class IntegrationTests(unittest.TestCase):
     @patch("streamlit_webrtc.webrtc_streamer")
     def test_streamlit_choose_and_review_flow(self, webrtc_widget):
         from streamlit.testing.v1 import AppTest
-        # AppTest has no real websocket/session manager; mock only that boundary.
-        # Browser/WebRTC transport and physical cameras need a separate live test.
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=40).run()
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state["screen"], "choose")

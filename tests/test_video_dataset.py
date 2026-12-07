@@ -138,7 +138,6 @@ class VideoTests(unittest.TestCase):
         before = self.output.read_bytes()
         export_dataset(self.project, self.output, 5, pose_factory=FakePose)
         self.assertEqual(self.output.read_bytes(), before)
-        # Add an independent take with both classes: real trainer accepts the CSV.
         other = self.root / "other.mp4"
         self.make_video(other, vfr=True)
         with other.open("rb") as source:
@@ -181,7 +180,6 @@ class VideoTests(unittest.TestCase):
             button.click().run()
             self.assertFalse(app.exception)
             self.assertEqual(len(load_project(self.project)["clips"][0]["segments"]), 1)
-            # Restarting the page must restore persisted labels without session state.
             restored = AppTest.from_file(str(main), default_timeout=30).run().switch_page("pages/1_Video_Labeler.py").run()
             self.assertFalse(restored.exception)
             self.assertTrue(any("แก้ไขหรือลบ" in e.label for e in restored.expander))

@@ -1,5 +1,29 @@
 # Smart Fitness AI
 
+## Overview
+
+**Smart Fitness AI** is a local Python / Streamlit web application for real-time exercise pose detection, form evaluation, and rep/duration counting. It uses **MediaPipe Pose** (33 body landmarks + EMA smoothing) to extract 149 aspect-ratio-corrected features, combines **per-exercise Scikit-learn classifiers** (`squat`, `pushup`, `plank`, `jj`) with **geometric joint rules** and a **Finite State Machine (FSM)**, and provides an offline video labeling pipeline to build custom training datasets.
+
+## Key Features
+
+- **Real-Time Pose Tracking & Feedback:** Live skeleton overlay, joint angle metrics, Form Score, and Thai coaching feedback for 4 exercises: **Squat**, **Push-up**, **Plank**, and **Jumping Jacks**.
+- **Per-Exercise Custom AI + Geometric Rules:** Uses dedicated models (`models/<exercise>_model.pkl`) to avoid cross-exercise probability dilution, with a **Rule-only** fallback mode for camera testing or comparison.
+- **Dual Camera Support:** Works with **Browser / Mobile (WebRTC)** via `streamlit-webrtc` and **Webcam / DroidCam / IP Camera** via OpenCV background capture.
+- **Offline Video Labeler:** Built-in `Video Labeler` page (`pages/1_Video_Labeler.py`) supporting both frame-by-frame review with pose overlays and time-segment annotation, exporting cleanly to CSV.
+- **Session Review & Export:** End-of-session performance grade (`A`/`B`/`C`), Form Score & rep/time charts, and downloadable session history CSV.
+
+## Tech Stack
+
+| Layer | Technology | Role |
+|---|---|---|
+| Language & Runtime | Python 3.10–3.12 (64-bit) | Core application, training, and data scripts |
+| Web UI & Streaming | Streamlit `1.45.1`, `streamlit-webrtc` `0.62.4` | Choose → Train → Review UI, live fragments, WebRTC camera |
+| Pose & Vision | MediaPipe Pose `0.10.21`, OpenCV `opencv-contrib-python`, PyAV `av` | 33-landmark detection, video decoding, skeleton rendering |
+| Machine Learning | Scikit-learn `1.6.1`, Joblib `1.4.2` | `StandardScaler` + `RandomForestClassifier` / `MLPClassifier`, model serialization |
+| Data & Visualization | NumPy `1.26.4`, Pandas `2.2.3`, Matplotlib, Seaborn | Feature math, EMA smoothing, CSV datasets, confusion matrices |
+
+---
+
 ## หน้าเตรียมข้อมูลเทรน AI
 หน้าใหม่แบ่งเป็น 3 แท็บ: **ตรวจและติดป้าย**, **เพิ่มคลิป**, **ส่งออกและเทรน**
 การตั้งค่าการแตกภาพและวิดีโอต้นฉบับพับเก็บได้ เพื่อให้เห็นภาพที่กำลังตรวจชัดเจน
@@ -137,9 +161,9 @@ Test ใช้ประเมินเท่านั้น โมเดลท�
 ผลลัพธ์:
 
 - แสดง Accuracy และ Classification Report (precision / recall / F1) ใน terminal
-- `models/fitness_model.pkl`: Pipeline + schema/features + metadata
-- `models/confusion_matrix.png`: กราฟ confusion matrix
-- `models/training_metrics.json`: รายงานและรายชื่อ Train/Test groups
+- `models/<exercise>_model.pkl`: Pipeline + schema/features + metadata แยกตามท่า (`squat`, `pushup`, `plank`, `jj`)
+- `models/<exercise>_confusion_matrix.png`: กราฟ confusion matrix แยกตามท่า
+- `models/<exercise>_training_metrics.json`: รายงานและรายชื่อ Train/Test groups
 
 ถ้าเลือก MLP แล้วมี ConvergenceWarning ให้พิจารณาการกระจายข้อมูลหรือเพิ่ม max-iter
 อย่าเลือกโมเดลซ้ำ ๆ จาก Test เดิมจนคะแนนกลายเป็นผลจากการปรับเข้าหาชุด Test

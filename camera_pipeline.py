@@ -69,11 +69,7 @@ def _set_single_thread(pipeline):
 
 
 def load_model(path):
-    """Load a per-exercise or legacy unified model pkl.
-
-    Accepts both per-exercise models (2-3 classes) and legacy unified models (11 classes).
-    """
-    # joblib is executable serialization: load only your locally trained trusted file.
+    """Load a trained model artifact (.pkl)."""
     artifact = joblib.load(path)
     if not isinstance(artifact, dict) or artifact.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("Model schema mismatch; retrain using 2_train_model.py")
@@ -111,7 +107,6 @@ class FitnessEngine:
             try:
                 if self.pose is None:
                     self.pose = create_pose()
-                # Cap live processing width at 640px so MediaPipe keeps up with camera FPS.
                 if frame.shape[1] > 640:
                     frame = cv2.resize(frame, (640, round(frame.shape[0] * 640 / frame.shape[1])))
                 result = self.pose.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))

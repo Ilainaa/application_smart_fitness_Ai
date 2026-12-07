@@ -12,7 +12,6 @@ from streamlit_webrtc import VideoProcessorBase, WebRtcMode, webrtc_streamer
 from camera_pipeline import FitnessEngine, CaptureWorker, camera_source, load_model, ROOT
 from fitness_core import EXERCISES, CLASSES
 
-# Shared with the Labeler; importing this module does not start a session.
 CSS = """<style>
 :root {--bg:#071E22;--card:#123238;--mint:#6EE7B7;--text:#E5F5EF;
  --muted:#ACCCC3;--line:#426660;--red:#F87171;--amber:#FBBF24;--radius:24px;}
@@ -341,7 +340,6 @@ def render_hud(snap):
 
 @st.fragment(run_every=0.2)
 def live_dashboard(browser_mode):
-    # Camera decoding/inference stays in the existing processor/worker, outside the UI fragment.
     worker = st.session_state.get("worker")
     if browser_mode:
         render_hud(st.session_state.engine.snapshot())
@@ -487,7 +485,6 @@ def main():
         else:
             review_screen()
     if st.session_state.get("previous_screen") != screen:
-        # shortcut: Streamlit has no scroll-to-top API; revisit this DOM hook on framework upgrades.
         component_html(f"<!-- {screen} -->" + """<script>
         const main = window.parent.document.querySelector('[data-testid="stMain"]');
         requestAnimationFrame(() => { if (main) main.scrollTo({top: 0, behavior: 'instant'}); });

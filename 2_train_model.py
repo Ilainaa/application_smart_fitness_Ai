@@ -21,7 +21,6 @@ from fitness_core import CLASSES, EXERCISES, FEATURE_COLUMNS, SCHEMA_VERSION
 
 ROOT = Path(__file__).resolve().parent
 
-# Map each exercise key to its class prefixes.
 EXERCISE_CLASSES = {ex: [c for c in CLASSES if c.startswith(ex + "_")] for ex in EXERCISES}
 
 
@@ -61,7 +60,6 @@ def train_one_exercise(exercise, data, args):
         print(f"\n--- {exercise} --- SKIPPED: features contain infinity/NaN")
         return None
 
-    # Try GroupShuffleSplit; fall back to random 75/25 if only 1 group has all classes.
     fallback = False
     try:
         train_idx, test_idx = split_groups(subset.reset_index(drop=True), args.group_by, args.test_size, args.seed)
@@ -94,7 +92,6 @@ def train_one_exercise(exercise, data, args):
     print(f"  Accuracy: {accuracy:.4f}")
     print(classification_report(subset.label.iloc[test_idx], prediction, labels=labels, zero_division=0))
 
-    # Confusion matrix
     fig, ax = plt.subplots(figsize=(8, 6))
     sns.heatmap(confusion_matrix(subset.label.iloc[test_idx], prediction, labels=labels), annot=True, fmt="d",
                 xticklabels=labels, yticklabels=labels, cmap="GnBu", ax=ax)

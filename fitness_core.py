@@ -49,7 +49,6 @@ class LandmarkEMA:
             self.value = points.copy()
         else:
             self.value[:, :3] = self.alpha * points[:, :3] + (1 - self.alpha) * self.value[:, :3]
-            # Visibility must reflect the CURRENT frame, never linger after occlusion.
             self.value[:, 3] = points[:, 3]
         return self.value.copy()
 
@@ -86,7 +85,6 @@ def extract_features(points, width, height):
                           "back": (ear, sh, hip), "body": (sh, hip, ankle),
                           "shoulder": (hip, sh, wr)}.items():
             result[f"{name}_{side}"] = angle(*(xy[i] for i in ids))
-    # Side view: use the fully visible side with the strongest weakest landmark.
     def side_quality(ids):
         side_points = p[ids]
         if not np.all((side_points[:, :2] >= 0) & (side_points[:, :2] <= 1)):
@@ -98,7 +96,6 @@ def extract_features(points, width, height):
     for name in ("knee", "elbow", "back", "body"):
         result[name] = result[f"{name}_{side}"]
     result["ankle_ratio"] = float(np.linalg.norm(xy[27] - xy[28]) / shoulder_width)
-    # Nose is the available head reference; both wrists must be above it.
     result["wrists_above_head"] = float(max(xy[15, 1], xy[16, 1]) < xy[0, 1])
     torso = shoulders[:2] - hips[:2]
     result["torso_horizontal"] = float(abs(torso[0]) > abs(torso[1]))
@@ -178,7 +175,6 @@ class ExerciseTracker:
         else:
             shoulders_up = min(f["shoulder_left"], f["shoulder_right"]) > 140
             closed = max(f["shoulder_left"], f["shoulder_right"]) < 50 and f["ankle_ratio"] < 1.3
-            # A partial open can count as an incorrect attempt, but cannot be correct.
             opened = max(f["shoulder_left"], f["shoulder_right"]) > 65 or f["ankle_ratio"] > 1.4
             endpoint = "up" if closed else "down" if opened else None
             checks = [True] if closed else [shoulders_up, bool(f["wrists_above_head"]), f["ankle_ratio"] > 1.0]
@@ -201,7 +197,6 @@ class ExerciseTracker:
                 self.state, self.candidate = "ready", None
         else:
             self.ai_mismatch_since = None
-            # Track deepest point throughout descent/ascent, including brief overshoot.
             if self.state in ("up", "down"):
                 if ex != "jj":
                     self.cycle_min = min(self.cycle_min, joint)
@@ -211,7 +206,6 @@ class ExerciseTracker:
                     self.cycle_ok = self.cycle_ok or valid
             stable = self._stable(endpoint, now)
             if ex == "jj":
-                # Fast jacks may show a clear extreme for only one sampled frame.
                 strong_closed = closed and max(f["shoulder_left"], f["shoulder_right"]) < 35 and f["ankle_ratio"] < 1.1
                 strong_open = shoulders_up and f["ankle_ratio"] > 1.4
                 stable = (stable or strong_closed or strong_open) and now - self.last_jj_transition >= 0.15

@@ -23,7 +23,6 @@ def generate_frames(project, clip_id, revision, exercise, interval=1.0, pose_fac
         source = clip_path(project, clip)
         if file_sha256(source) != clip_id:
             raise ValueError("ไฟล์ต้นฉบับเปลี่ยนไป กรุณานำเข้าใหม่")
-        # shortcut: old image folders remain for recovery; add cleanup if disk use becomes significant.
         folder = Path(project) / "frames" / uuid.uuid4().hex
         folder.mkdir(parents=True)
         frames, smoother, next_sample, last_time = [], LandmarkEMA(), 0.0, None
